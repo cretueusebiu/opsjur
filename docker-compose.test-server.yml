@@ -1,0 +1,8 @@
+services:
+  test-server:
+    build:
+      context: .
+      dockerfile: docker/test-server/Dockerfile
+    hostname: test-agent-1
+    extra_hosts:
+      - "opsjur.test:host-gateway"

@@ -1,0 +1,25 @@
+services:
+  app:
+    build:
+      context: .
+      target: app
+    volumes:
+      - .:/var/www/html
+      - /var/www/html/vendor
+    environment:
+      APP_ENV: local
+      APP_DEBUG: "true"
+
+  nginx:
+    ports:
+      - "8000:80"
+    volumes:
+      - ./public:/var/www/html/public
+
+  mysql:
+    ports:
+      - "3306:3306"
+
+  redis:
+    ports:
+      - "6379:6379"

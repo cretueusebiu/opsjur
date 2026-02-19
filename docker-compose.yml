@@ -1,0 +1,101 @@
+services:
+  app:
+    build:
+      context: .
+      target: app
+    restart: unless-stopped
+    volumes:
+      - storage:/var/www/html/storage
+    env_file: .env
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - opsjur
+
+  nginx:
+    build:
+      context: .
+      target: nginx
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-80}:80"
+    volumes:
+      - storage:/var/www/html/storage
+    depends_on:
+      - app
+    networks:
+      - opsjur
+
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: "${DB_DATABASE:-opsjur}"
+      MYSQL_USER: "${DB_USERNAME:-opsjur}"
+      MYSQL_PASSWORD: "${DB_PASSWORD}"
+      MYSQL_ROOT_PASSWORD: "${DB_ROOT_PASSWORD}"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - opsjur
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - opsjur
+
+  queue:
+    build:
+      context: .
+      target: app
+    restart: unless-stopped
+    command: php artisan queue:work --sleep=3 --tries=3 --max-time=3600
+    volumes:
+      - storage:/var/www/html/storage
+    env_file: .env
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - opsjur
+
+  scheduler:
+    build:
+      context: .
+      target: app
+    restart: unless-stopped
+    command: php artisan schedule:work
+    volumes:
+      - storage:/var/www/html/storage
+    env_file: .env
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - opsjur
+
+volumes:
+  mysql-data:
+  storage:
+
+networks:
+  opsjur:
+    driver: bridge
